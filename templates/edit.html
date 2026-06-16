@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Edit Task</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body { width: 100%; height: 100%; overflow: hidden; }
+
+    /* ── Desktop (same wallpaper as index) ── */
+    .desktop {
+      width: 100vw;
+      height: 100vh;
+      background:
+        radial-gradient(ellipse at 20% 80%, rgba(0, 90, 200, 0.9) 0%, transparent 45%),
+        radial-gradient(ellipse at 80% 20%, rgba(120, 50, 220, 0.8) 0%, transparent 45%),
+        radial-gradient(ellipse at 60% 55%, rgba(0, 160, 230, 0.45) 0%, transparent 40%),
+        radial-gradient(ellipse at 15% 15%, rgba(200, 80, 255, 0.4) 0%, transparent 35%),
+        linear-gradient(155deg, #08082a 0%, #0c1840 45%, #100838 100%);
+      font-family: "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    /* ── Dialog Window ── */
+    .dialog {
+      width: 420px;
+      background: rgba(249, 249, 249, 0.92);
+      backdrop-filter: blur(40px) saturate(180%);
+      -webkit-backdrop-filter: blur(40px) saturate(180%);
+      border-radius: 8px;
+      box-shadow:
+        0 0 0 1px rgba(255, 255, 255, 0.18),
+        0 20px 60px rgba(0, 0, 0, 0.55);
+      overflow: hidden;
+    }
+
+    /* ── Title Bar ── */
+    .title-bar {
+      height: 32px;
+      display: flex;
+      align-items: center;
+      padding: 0 0 0 12px;
+      border-bottom: 1px solid rgba(0, 0, 0, 0.08);
+      background: rgba(255, 255, 255, 0.5);
+      user-select: none;
+    }
+    .win-icon  { font-size: 14px; margin-right: 7px; line-height: 1; }
+    .win-title { font-size: 12px; color: #1a1a1a; font-weight: 400; flex: 1; }
+
+    .win-controls { display: flex; }
+    .win-btn {
+      width: 46px; height: 32px;
+      display: flex; align-items: center; justify-content: center;
+      background: transparent; border: none; cursor: pointer;
+      font-size: 10px; color: #1a1a1a;
+      text-decoration: none;
+      transition: background 0.1s, color 0.1s;
+      border-radius: 0 8px 0 0;
+    }
+    .win-btn:hover { background: rgba(0, 0, 0, 0.07); }
+    .win-btn.close:hover { background: #c42b1c; color: white; }
+
+    /* ── Dialog Body ── */
+    .dialog-body { padding: 20px 20px 0; }
+
+    .field { margin-bottom: 14px; }
+    .field label {
+      display: block;
+      font-size: 12px;
+      font-weight: 600;
+      color: #444;
+      margin-bottom: 5px;
+    }
+    .field input, .field select {
+      width: 100%;
+      padding: 7px 11px;
+      border: 1px solid rgba(0, 0, 0, 0.18);
+      border-radius: 4px;
+      font-size: 14px;
+      font-family: inherit;
+      background: white;
+      outline: none;
+      color: #1a1a1a;
+    }
+    .field input:focus, .field select:focus {
+      border-color: #0078d4;
+      box-shadow: 0 0 0 1px #0078d4;
+    }
+
+    /* ── Dialog Footer ── */
+    .dialog-footer {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+      padding: 14px 20px;
+      border-top: 1px solid rgba(0, 0, 0, 0.08);
+      margin-top: 6px;
+      background: rgba(255, 255, 255, 0.4);
+    }
+
+    .btn {
+      padding: 7px 20px;
+      border: none;
+      border-radius: 4px;
+      font-size: 13px;
+      font-family: inherit;
+      font-weight: 500;
+      cursor: pointer;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+    }
+    .btn-primary { background: #0078d4; color: white; }
+    .btn-primary:hover { background: #006bbd; }
+    .btn-secondary { background: rgba(0,0,0,0.06); color: #1a1a1a; border: 1px solid rgba(0,0,0,0.12); }
+    .btn-secondary:hover { background: rgba(0,0,0,0.1); }
+
+    /* ── Taskbar ── */
+    .taskbar {
+      position: fixed;
+      bottom: 0; left: 0; right: 0;
+      height: 48px;
+      background: rgba(18, 18, 18, 0.92);
+      backdrop-filter: blur(30px) saturate(180%);
+      -webkit-backdrop-filter: blur(30px) saturate(180%);
+      display: flex;
+      align-items: center;
+      z-index: 1000;
+      border-top: 1px solid rgba(255, 255, 255, 0.06);
+    }
+    .taskbar-left   { padding: 0 4px; }
+    .taskbar-center { flex: 1; display: flex; align-items: center; justify-content: center; }
+    .taskbar-right  { padding: 0 16px; text-align: right; }
+
+    .start-btn {
+      width: 44px; height: 44px;
+      display: flex; align-items: center; justify-content: center;
+      background: transparent; border: none; cursor: pointer;
+      border-radius: 4px; font-size: 20px;
+      transition: background 0.1s;
+    }
+    .start-btn:hover { background: rgba(255, 255, 255, 0.08); }
+
+    .taskbar-app {
+      height: 40px;
+      padding: 0 14px;
+      display: flex; align-items: center; gap: 7px;
+      background: rgba(255, 255, 255, 0.06);
+      border: none; cursor: pointer; border-radius: 4px;
+      color: rgba(255, 255, 255, 0.9);
+      font-size: 13px; font-family: inherit;
+      position: relative;
+    }
+    .taskbar-app::after {
+      content: '';
+      position: absolute;
+      bottom: 3px; left: 50%;
+      transform: translateX(-50%);
+      width: 16px; height: 3px;
+      border-radius: 2px;
+      background: #0078d4;
+    }
+
+    .taskbar-clock { font-size: 12px; color: rgba(255, 255, 255, 0.88); line-height: 1.45; }
+
+    .theme-toggle {
+      width: 32px;
+      height: 28px;
+      margin-right: 4px;
+      border: none;
+      border-radius: 4px;
+      background: transparent;
+      color: #1a1a1a;
+      cursor: pointer;
+      font-size: 15px;
+      transition: background 0.1s, color 0.1s;
+    }
+    .theme-toggle:hover { background: rgba(0, 0, 0, 0.07); }
+
+    body.dark-mode .desktop,
+    html.dark-mode-pending .desktop {
+      background:
+        radial-gradient(ellipse at 20% 80%, rgba(14, 165, 233, 0.38) 0%, transparent 45%),
+        radial-gradient(ellipse at 80% 20%, rgba(34, 197, 94, 0.26) 0%, transparent 42%),
+        radial-gradient(ellipse at 60% 55%, rgba(99, 102, 241, 0.28) 0%, transparent 40%),
+        linear-gradient(155deg, #05070d 0%, #111827 48%, #020617 100%);
+    }
+    body.dark-mode .dialog,
+    html.dark-mode-pending .dialog {
+      background: rgba(20, 24, 33, 0.92);
+      box-shadow:
+        0 0 0 1px rgba(255, 255, 255, 0.11),
+        0 20px 60px rgba(0, 0, 0, 0.62);
+    }
+    body.dark-mode .title-bar,
+    body.dark-mode .dialog-footer,
+    html.dark-mode-pending .title-bar,
+    html.dark-mode-pending .dialog-footer {
+      background: rgba(31, 41, 55, 0.72);
+      border-color: rgba(255, 255, 255, 0.11);
+    }
+    body.dark-mode .win-title,
+    body.dark-mode .win-btn,
+    body.dark-mode .theme-toggle,
+    body.dark-mode .field label,
+    body.dark-mode .field input,
+    body.dark-mode .field select,
+    html.dark-mode-pending .win-title,
+    html.dark-mode-pending .win-btn,
+    html.dark-mode-pending .theme-toggle,
+    html.dark-mode-pending .field label,
+    html.dark-mode-pending .field input,
+    html.dark-mode-pending .field select {
+      color: #f4f7fb;
+    }
+    body.dark-mode .win-btn:hover,
+    body.dark-mode .theme-toggle:hover,
+    html.dark-mode-pending .win-btn:hover,
+    html.dark-mode-pending .theme-toggle:hover {
+      background: rgba(255, 255, 255, 0.08);
+    }
+    body.dark-mode .field input,
+    body.dark-mode .field select,
+    html.dark-mode-pending .field input,
+    html.dark-mode-pending .field select {
+      background: rgba(31, 41, 55, 0.96);
+      border-color: rgba(255, 255, 255, 0.16);
+    }
+    body.dark-mode .field input:focus,
+    body.dark-mode .field select:focus,
+    html.dark-mode-pending .field input:focus,
+    html.dark-mode-pending .field select:focus {
+      border-color: #38bdf8;
+      box-shadow: 0 0 0 1px #38bdf8;
+    }
+    body.dark-mode .btn-primary,
+    html.dark-mode-pending .btn-primary { background: #0ea5e9; }
+    body.dark-mode .btn-primary:hover,
+    html.dark-mode-pending .btn-primary:hover { background: #0284c7; }
+    body.dark-mode .btn-secondary,
+    html.dark-mode-pending .btn-secondary {
+      background: rgba(255, 255, 255, 0.08);
+      border-color: rgba(255, 255, 255, 0.14);
+      color: #f4f7fb;
+    }
+    body.dark-mode .btn-secondary:hover,
+    html.dark-mode-pending .btn-secondary:hover { background: rgba(255, 255, 255, 0.13); }
+  </style>
+  <script>
+    if (localStorage.getItem('todoTheme') === 'dark') {
+      document.documentElement.classList.add('dark-mode-pending');
+    }
+  </script>
+</head>
+<body>
+  <script>
+    if (document.documentElement.classList.contains('dark-mode-pending')) {
+      document.body.classList.add('dark-mode');
+      document.documentElement.classList.remove('dark-mode-pending');
+    }
+  </script>
+  <div class="desktop">
+
+    <!-- ── Edit Dialog ── -->
+    <div class="dialog">
+      <div class="title-bar">
+        <span class="win-icon">&#x270E;</span>
+        <span class="win-title">Edit Task &mdash; Action Items</span>
+        <div class="win-controls">
+          <button class="theme-toggle" id="themeToggle" onclick="toggleTheme()" title="Switch to dark mode" type="button">&#x263E;</button>
+          <a class="win-btn close" href="/" title="Cancel">&#x2715;</a>
+        </div>
+      </div>
+
+      <form action="/edit/{{ todo.id }}" method="post">
+        <div class="dialog-body">
+          <div class="field">
+            <label for="title">Task name</label>
+            <input type="text" id="title" name="title" value="{{ todo.title }}" autofocus required />
+          </div>
+          <div class="field">
+            <label for="due_date">Due date</label>
+            <input type="date" id="due_date" name="due_date" value="{{ todo.due_date or '' }}" />
+          </div>
+          <div class="field">
+            <label for="priority">Priority</label>
+            <select id="priority" name="priority">
+              <option value="medium" {% if (todo.priority or 'medium') == 'medium' %}selected{% endif %}>Medium</option>
+              <option value="high"   {% if todo.priority == 'high'   %}selected{% endif %}>High</option>
+              <option value="low"    {% if todo.priority == 'low'    %}selected{% endif %}>Low</option>
+            </select>
+          </div>
+        </div>
+        <div class="dialog-footer">
+          <a class="btn btn-secondary" href="/">Cancel</a>
+          <button class="btn btn-primary" type="submit">Save changes</button>
+        </div>
+      </form>
+    </div>
+
+  </div><!-- /desktop -->
+
+  <!-- ── Taskbar ── -->
+  <div class="taskbar">
+    <div class="taskbar-left">
+      <button class="start-btn" title="Start">&#x229E;</button>
+    </div>
+    <div class="taskbar-center">
+      <a class="taskbar-app" href="/">&#x2713; Action Items</a>
+    </div>
+    <div class="taskbar-right">
+      <div class="taskbar-clock">
+        <div id="tbTime"></div>
+        <div id="tbDate"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const themeToggle = document.getElementById('themeToggle');
+
+    function syncThemeToggle() {
+      const dark = document.body.classList.contains('dark-mode');
+      themeToggle.innerHTML = dark ? '&#x2600;' : '&#x263E;';
+      themeToggle.title = dark ? 'Switch to light mode' : 'Switch to dark mode';
+      themeToggle.setAttribute('aria-label', themeToggle.title);
+    }
+
+    function toggleTheme() {
+      const dark = document.body.classList.toggle('dark-mode');
+      localStorage.setItem('todoTheme', dark ? 'dark' : 'light');
+      syncThemeToggle();
+    }
+
+    syncThemeToggle();
+
+    function tick() {
+      const now = new Date();
+      document.getElementById('tbTime').textContent =
+        now.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true });
+      document.getElementById('tbDate').textContent =
+        now.toLocaleDateString('en-US', { month: 'numeric', day: 'numeric', year: 'numeric' });
+    }
+    tick();
+    setInterval(tick, 1000);
+  </script>
+</body>
+</html>

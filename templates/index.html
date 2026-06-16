@@ -1,0 +1,664 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Action Items</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body { width: 100%; height: 100%; overflow: hidden; }
+
+    /* ── Desktop ── */
+    .desktop {
+      width: 100vw;
+      height: 100vh;
+      background:
+        radial-gradient(ellipse at 20% 80%, rgba(0, 90, 200, 0.9) 0%, transparent 45%),
+        radial-gradient(ellipse at 80% 20%, rgba(120, 50, 220, 0.8) 0%, transparent 45%),
+        radial-gradient(ellipse at 60% 55%, rgba(0, 160, 230, 0.45) 0%, transparent 40%),
+        radial-gradient(ellipse at 15% 15%, rgba(200, 80, 255, 0.4) 0%, transparent 35%),
+        linear-gradient(155deg, #08082a 0%, #0c1840 45%, #100838 100%);
+      font-family: "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
+      overflow: hidden;
+    }
+
+    /* ── Window ── */
+    .window {
+      position: fixed;
+      top: 60px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 640px;
+      max-height: calc(100vh - 112px);
+      display: flex;
+      flex-direction: column;
+      background: rgba(249, 249, 249, 0.88);
+      backdrop-filter: blur(40px) saturate(180%);
+      -webkit-backdrop-filter: blur(40px) saturate(180%);
+      border-radius: 8px;
+      box-shadow:
+        0 0 0 1px rgba(255, 255, 255, 0.18),
+        0 20px 60px rgba(0, 0, 0, 0.55);
+      z-index: 100;
+    }
+    .window.maximized {
+      top: 0 !important;
+      left: 0 !important;
+      width: 100vw !important;
+      max-height: calc(100vh - 48px) !important;
+      transform: none !important;
+      border-radius: 0 !important;
+    }
+    .window.hidden { display: none; }
+
+    /* ── Title Bar ── */
+    .title-bar {
+      height: 32px;
+      display: flex;
+      align-items: center;
+      padding: 0 0 0 12px;
+      border-radius: 8px 8px 0 0;
+      border-bottom: 1px solid rgba(0, 0, 0, 0.08);
+      background: rgba(255, 255, 255, 0.5);
+      flex-shrink: 0;
+      user-select: none;
+    }
+    .window.maximized .title-bar { border-radius: 0; }
+
+    .title-drag {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      cursor: move;
+      height: 100%;
+    }
+    .win-icon { font-size: 14px; line-height: 1; }
+    .win-title { font-size: 12px; color: #1a1a1a; font-weight: 400; }
+
+    .win-controls { display: flex; margin-left: auto; }
+    .win-btn {
+      width: 46px;
+      height: 32px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: transparent;
+      border: none;
+      cursor: pointer;
+      font-size: 10px;
+      color: #1a1a1a;
+      transition: background 0.1s, color 0.1s;
+      text-decoration: none;
+    }
+    .win-btn:last-child { border-radius: 0 8px 0 0; }
+    .window.maximized .win-btn:last-child { border-radius: 0; }
+    .win-btn:hover { background: rgba(0, 0, 0, 0.07); }
+    .win-btn.close:hover { background: #c42b1c; color: white; }
+
+    /* ── Window Content (scrollable) ── */
+    .win-content {
+      flex: 1;
+      overflow-y: auto;
+      padding: 18px 20px;
+    }
+    .win-content::-webkit-scrollbar { width: 4px; }
+    .win-content::-webkit-scrollbar-thumb { background: rgba(0,0,0,0.18); border-radius: 2px; }
+
+    /* ── Add Form ── */
+    .add-form { margin-bottom: 14px; }
+    .add-row-1 { display: flex; gap: 8px; margin-bottom: 7px; }
+    .add-row-2 { display: flex; gap: 8px; }
+
+    .add-row-1 input[type="text"] {
+      flex: 1;
+      padding: 7px 11px;
+      border: 1px solid rgba(0, 0, 0, 0.18);
+      border-radius: 4px;
+      font-size: 14px;
+      font-family: inherit;
+      background: white;
+      outline: none;
+    }
+    .add-row-1 input:focus { border-color: #0078d4; box-shadow: 0 0 0 1px #0078d4; }
+
+    .add-row-2 input, .add-row-2 select {
+      flex: 1;
+      padding: 5px 9px;
+      border: 1px solid rgba(0, 0, 0, 0.15);
+      border-radius: 4px;
+      font-size: 13px;
+      font-family: inherit;
+      background: white;
+      outline: none;
+      color: #1a1a1a;
+    }
+    .add-row-2 input:focus, .add-row-2 select:focus { border-color: #0078d4; }
+
+    /* ── Buttons ── */
+    .btn {
+      padding: 7px 16px;
+      border: none;
+      border-radius: 4px;
+      font-size: 13px;
+      font-family: inherit;
+      font-weight: 500;
+      cursor: pointer;
+    }
+    .btn-primary { background: #0078d4; color: white; }
+    .btn-primary:hover { background: #006bbd; }
+    .btn-ghost {
+      background: transparent;
+      color: #c42b1c;
+      border: 1px solid rgba(196, 43, 28, 0.3);
+      font-size: 12px;
+      padding: 5px 12px;
+    }
+    .btn-ghost:hover { background: rgba(196, 43, 28, 0.08); }
+
+    /* ── Filter Tabs ── */
+    .filters {
+      display: flex;
+      gap: 0;
+      border-bottom: 1px solid rgba(0, 0, 0, 0.1);
+      margin-bottom: 12px;
+    }
+    .filters a {
+      padding: 6px 16px;
+      text-decoration: none;
+      font-size: 13px;
+      color: #616161;
+      border-bottom: 2px solid transparent;
+      margin-bottom: -1px;
+      transition: color 0.1s;
+    }
+    .filters a.active { color: #0078d4; border-bottom-color: #0078d4; font-weight: 500; }
+    .filters a:hover:not(.active) { color: #1a1a1a; background: rgba(0,0,0,0.04); }
+
+    /* ── Task List ── */
+    .todo-list { list-style: none; display: flex; flex-direction: column; gap: 4px; }
+
+    .todo-item {
+      background: white;
+      border-radius: 4px;
+      padding: 9px 12px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      border: 1px solid rgba(0, 0, 0, 0.07);
+      border-left: 3px solid #d0d0d0;
+      transition: box-shadow 0.12s;
+    }
+    .todo-item:hover { box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1); }
+    .todo-item.priority-high   { border-left-color: #c42b1c; }
+    .todo-item.priority-medium { border-left-color: #ca5010; }
+    .todo-item.priority-low    { border-left-color: #0078d4; }
+    .todo-item.done { opacity: 0.6; }
+    .todo-item.done .todo-title { text-decoration: line-through; color: #888; }
+
+    .toggle-btn {
+      width: 20px; height: 20px;
+      border-radius: 50%;
+      border: 1.5px solid #c0c0c0;
+      background: white;
+      flex-shrink: 0;
+      display: flex; align-items: center; justify-content: center;
+      text-decoration: none;
+      font-size: 11px;
+      color: white;
+      transition: all 0.12s;
+    }
+    .todo-item.done .toggle-btn { background: #107c10; border-color: #107c10; }
+    .toggle-btn:hover { border-color: #0078d4; }
+    .todo-item.done .toggle-btn:hover { background: #0d6b0d; }
+
+    .todo-body { flex: 1; min-width: 0; }
+    .todo-title { font-size: 14px; color: #1a1a1a; display: block; }
+    .todo-meta { display: flex; align-items: center; gap: 8px; margin-top: 3px; flex-wrap: wrap; }
+
+    .priority-badge {
+      font-size: 11px;
+      font-weight: 600;
+      padding: 1px 8px;
+      border-radius: 10px;
+      text-transform: capitalize;
+    }
+    .priority-badge.high   { background: rgba(196, 43, 28, 0.1);  color: #c42b1c; }
+    .priority-badge.medium { background: rgba(202, 80, 16, 0.1);  color: #ca5010; }
+    .priority-badge.low    { background: rgba(0, 120, 212, 0.1);  color: #0078d4; }
+
+    .due-date { font-size: 11px; color: #717171; }
+    .due-date.overdue { color: #c42b1c; font-weight: 600; }
+
+    .todo-actions { display: flex; gap: 2px; flex-shrink: 0; }
+    .action-link {
+      width: 28px; height: 28px;
+      display: flex; align-items: center; justify-content: center;
+      border-radius: 4px;
+      text-decoration: none;
+      font-size: 13px;
+      color: #b0b0b0;
+      transition: all 0.1s;
+    }
+    .action-link.edit-link:hover  { color: #0078d4; background: rgba(0, 120, 212, 0.1); }
+    .action-link.delete-link:hover { color: #c42b1c; background: rgba(196, 43, 28, 0.1); }
+
+    .empty { text-align: center; color: #a0a0a0; padding: 36px 0; font-size: 14px; }
+
+    /* ── Window Footer ── */
+    .win-footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 10px 20px;
+      border-top: 1px solid rgba(0, 0, 0, 0.08);
+      background: rgba(255, 255, 255, 0.45);
+      border-radius: 0 0 8px 8px;
+      flex-shrink: 0;
+    }
+    .window.maximized .win-footer { border-radius: 0; }
+    .count { font-size: 12px; color: #717171; }
+
+    /* ── Taskbar ── */
+    .taskbar {
+      position: fixed;
+      bottom: 0; left: 0; right: 0;
+      height: 48px;
+      background: rgba(18, 18, 18, 0.92);
+      backdrop-filter: blur(30px) saturate(180%);
+      -webkit-backdrop-filter: blur(30px) saturate(180%);
+      display: flex;
+      align-items: center;
+      z-index: 1000;
+      border-top: 1px solid rgba(255, 255, 255, 0.06);
+    }
+    .taskbar-left  { padding: 0 4px; }
+    .taskbar-center { flex: 1; display: flex; align-items: center; justify-content: center; gap: 4px; }
+    .taskbar-right  { padding: 0 16px; text-align: right; }
+
+    .start-btn {
+      width: 44px; height: 44px;
+      display: flex; align-items: center; justify-content: center;
+      background: transparent; border: none; cursor: pointer;
+      border-radius: 4px; font-size: 20px;
+      transition: background 0.1s;
+    }
+    .start-btn:hover { background: rgba(255, 255, 255, 0.08); }
+
+    .taskbar-app {
+      height: 40px;
+      padding: 0 14px;
+      display: flex; align-items: center; gap: 7px;
+      background: rgba(255, 255, 255, 0.06);
+      border: none; cursor: pointer;
+      border-radius: 4px;
+      color: rgba(255, 255, 255, 0.9);
+      font-size: 13px;
+      font-family: inherit;
+      position: relative;
+      transition: background 0.1s;
+    }
+    .taskbar-app:hover { background: rgba(255, 255, 255, 0.1); }
+    .taskbar-app::after {
+      content: '';
+      position: absolute;
+      bottom: 3px; left: 50%;
+      transform: translateX(-50%);
+      width: 16px; height: 3px;
+      border-radius: 2px;
+      background: #0078d4;
+    }
+    .taskbar-app.minimized { background: transparent; }
+    .taskbar-app.minimized::after { width: 4px; background: rgba(255, 255, 255, 0.4); }
+
+    .taskbar-clock { font-size: 12px; color: rgba(255, 255, 255, 0.88); line-height: 1.45; }
+
+    .theme-toggle {
+      width: 32px;
+      height: 28px;
+      margin-right: 4px;
+      border: none;
+      border-radius: 4px;
+      background: transparent;
+      color: #1a1a1a;
+      cursor: pointer;
+      font-size: 15px;
+      transition: background 0.1s, color 0.1s;
+    }
+    .theme-toggle:hover { background: rgba(0, 0, 0, 0.07); }
+
+    body.dark-mode .desktop,
+    html.dark-mode-pending .desktop {
+      background:
+        radial-gradient(ellipse at 20% 80%, rgba(14, 165, 233, 0.38) 0%, transparent 45%),
+        radial-gradient(ellipse at 80% 20%, rgba(34, 197, 94, 0.26) 0%, transparent 42%),
+        radial-gradient(ellipse at 60% 55%, rgba(99, 102, 241, 0.28) 0%, transparent 40%),
+        linear-gradient(155deg, #05070d 0%, #111827 48%, #020617 100%);
+    }
+    body.dark-mode .window,
+    html.dark-mode-pending .window {
+      background: rgba(20, 24, 33, 0.9);
+      box-shadow:
+        0 0 0 1px rgba(255, 255, 255, 0.11),
+        0 20px 60px rgba(0, 0, 0, 0.62);
+    }
+    body.dark-mode .title-bar,
+    body.dark-mode .win-footer,
+    html.dark-mode-pending .title-bar,
+    html.dark-mode-pending .win-footer {
+      background: rgba(31, 41, 55, 0.72);
+      border-color: rgba(255, 255, 255, 0.11);
+    }
+    body.dark-mode .win-title,
+    body.dark-mode .win-btn,
+    body.dark-mode .theme-toggle,
+    body.dark-mode .todo-title,
+    body.dark-mode .add-row-1 input[type="text"],
+    body.dark-mode .add-row-2 input,
+    body.dark-mode .add-row-2 select,
+    html.dark-mode-pending .win-title,
+    html.dark-mode-pending .win-btn,
+    html.dark-mode-pending .theme-toggle,
+    html.dark-mode-pending .todo-title,
+    html.dark-mode-pending .add-row-1 input[type="text"],
+    html.dark-mode-pending .add-row-2 input,
+    html.dark-mode-pending .add-row-2 select {
+      color: #f4f7fb;
+    }
+    body.dark-mode .win-btn:hover,
+    body.dark-mode .theme-toggle:hover,
+    body.dark-mode .filters a:hover:not(.active),
+    html.dark-mode-pending .win-btn:hover,
+    html.dark-mode-pending .theme-toggle:hover,
+    html.dark-mode-pending .filters a:hover:not(.active) {
+      background: rgba(255, 255, 255, 0.08);
+    }
+    body.dark-mode .win-content::-webkit-scrollbar-thumb,
+    html.dark-mode-pending .win-content::-webkit-scrollbar-thumb {
+      background: rgba(255, 255, 255, 0.18);
+    }
+    body.dark-mode .add-row-1 input[type="text"],
+    body.dark-mode .add-row-2 input,
+    body.dark-mode .add-row-2 select,
+    body.dark-mode .todo-item,
+    body.dark-mode .toggle-btn,
+    html.dark-mode-pending .add-row-1 input[type="text"],
+    html.dark-mode-pending .add-row-2 input,
+    html.dark-mode-pending .add-row-2 select,
+    html.dark-mode-pending .todo-item,
+    html.dark-mode-pending .toggle-btn {
+      background: rgba(31, 41, 55, 0.96);
+      border-color: rgba(255, 255, 255, 0.16);
+    }
+    body.dark-mode .add-row-1 input::placeholder,
+    html.dark-mode-pending .add-row-1 input::placeholder { color: #94a3b8; }
+    body.dark-mode .filters,
+    html.dark-mode-pending .filters { border-color: rgba(255, 255, 255, 0.11); }
+    body.dark-mode .filters a,
+    html.dark-mode-pending .filters a { color: #cbd5e1; }
+    body.dark-mode .filters a.active,
+    body.dark-mode .toggle-btn:hover,
+    body.dark-mode .priority-badge.low,
+    body.dark-mode .action-link.edit-link:hover,
+    html.dark-mode-pending .filters a.active,
+    html.dark-mode-pending .toggle-btn:hover,
+    html.dark-mode-pending .priority-badge.low,
+    html.dark-mode-pending .action-link.edit-link:hover {
+      color: #38bdf8;
+      border-color: #38bdf8;
+    }
+    body.dark-mode .todo-item:hover,
+    html.dark-mode-pending .todo-item:hover { box-shadow: 0 2px 8px rgba(0, 0, 0, 0.32); }
+    body.dark-mode .todo-item.done .todo-title,
+    body.dark-mode .due-date,
+    body.dark-mode .count,
+    body.dark-mode .empty,
+    html.dark-mode-pending .todo-item.done .todo-title,
+    html.dark-mode-pending .due-date,
+    html.dark-mode-pending .count,
+    html.dark-mode-pending .empty {
+      color: #94a3b8;
+    }
+    body.dark-mode .due-date.overdue,
+    body.dark-mode .priority-badge.high,
+    body.dark-mode .action-link.delete-link:hover,
+    body.dark-mode .btn-ghost,
+    html.dark-mode-pending .due-date.overdue,
+    html.dark-mode-pending .priority-badge.high,
+    html.dark-mode-pending .action-link.delete-link:hover,
+    html.dark-mode-pending .btn-ghost {
+      color: #f87171;
+    }
+    body.dark-mode .btn-primary,
+    html.dark-mode-pending .btn-primary { background: #0ea5e9; }
+    body.dark-mode .btn-primary:hover,
+    html.dark-mode-pending .btn-primary:hover { background: #0284c7; }
+  </style>
+  <script>
+    if (localStorage.getItem('todoTheme') === 'dark') {
+      document.documentElement.classList.add('dark-mode-pending');
+    }
+  </script>
+</head>
+<body>
+  <script>
+    if (document.documentElement.classList.contains('dark-mode-pending')) {
+      document.body.classList.add('dark-mode');
+      document.documentElement.classList.remove('dark-mode-pending');
+    }
+  </script>
+  <div class="desktop">
+
+    <!-- ── Application Window ── -->
+    <div class="window" id="win">
+
+      <!-- Title Bar -->
+      <div class="title-bar" id="titleBar">
+        <div class="title-drag" id="titleDrag">
+          <span class="win-icon">✅</span>
+          <span class="win-title">Action Items</span>
+        </div>
+        <div class="win-controls">
+          <button class="theme-toggle" id="themeToggle" onclick="toggleTheme()" title="Switch to dark mode">&#x263E;</button>
+          <button class="win-btn" onclick="minimizeWin()" title="Minimize">&#x2013;</button>
+          <button class="win-btn" id="maxBtn" onclick="toggleMaximize()" title="Maximize">&#x25A1;</button>
+          <button class="win-btn close" onclick="closeWin()" title="Close">&#x2715;</button>
+        </div>
+      </div>
+
+      <!-- Scrollable body -->
+      <div class="win-content">
+
+        <!-- Add Form -->
+        <form class="add-form" action="/add" method="post">
+          <div class="add-row-1">
+            <input type="text" name="title" placeholder="Add a new task..." autofocus required />
+            <button class="btn btn-primary" type="submit">Add</button>
+          </div>
+          <div class="add-row-2">
+            <input type="date" name="due_date" title="Due date" />
+            <select name="priority">
+              <option value="medium">Medium priority</option>
+              <option value="high">High priority</option>
+              <option value="low">Low priority</option>
+            </select>
+          </div>
+        </form>
+
+        <!-- Filter Tabs -->
+        <div class="filters">
+          <a href="/?filter=all"    class="{{ 'active' if filter == 'all' }}">All</a>
+          <a href="/?filter=active" class="{{ 'active' if filter == 'active' }}">Active</a>
+          <a href="/?filter=done"   class="{{ 'active' if filter == 'done' }}">Done</a>
+        </div>
+
+        <!-- Task List -->
+        {% if todos %}
+        <ul class="todo-list">
+          {% for todo in todos %}
+          <li class="todo-item {{ 'done' if todo.done }} priority-{{ todo.priority or 'medium' }}">
+            <a class="toggle-btn" href="/toggle/{{ todo.id }}" title="Toggle done">
+              {% if todo.done %}&#x2713;{% endif %}
+            </a>
+            <div class="todo-body">
+              <span class="todo-title">{{ todo.title }}</span>
+              {% if todo.priority or todo.due_date %}
+              <div class="todo-meta">
+                {% if todo.priority %}
+                <span class="priority-badge {{ todo.priority }}">{{ todo.priority }}</span>
+                {% endif %}
+                {% if todo.due_date %}
+                <span class="due-date {{ 'overdue' if not todo.done and todo.due_date < today }}">
+                  &#128197; {{ todo.due_date }}
+                </span>
+                {% endif %}
+              </div>
+              {% endif %}
+            </div>
+            <div class="todo-actions">
+              <a class="action-link edit-link"   href="/edit/{{ todo.id }}"   title="Edit">&#x270E;</a>
+              <a class="action-link delete-link" href="/delete/{{ todo.id }}" title="Delete">&#x2715;</a>
+            </div>
+          </li>
+          {% endfor %}
+        </ul>
+        {% else %}
+        <p class="empty">No tasks here. Add one above.</p>
+        {% endif %}
+
+      </div><!-- /win-content -->
+
+      <!-- Footer -->
+      <div class="win-footer">
+        <span class="count">{{ todos | selectattr('done', 'equalto', 0) | list | length }} task(s) remaining</span>
+        <a href="/clear-done">
+          <button class="btn btn-ghost" type="button">Clear Completed</button>
+        </a>
+      </div>
+    </div><!-- /window -->
+
+  </div><!-- /desktop -->
+
+  <!-- ── Taskbar ── -->
+  <div class="taskbar">
+    <div class="taskbar-left">
+      <button class="start-btn" title="Start">&#x229E;</button>
+    </div>
+    <div class="taskbar-center">
+      <button class="taskbar-app" id="taskbarApp" onclick="toggleWin()">
+        &#x2713; Action Items
+      </button>
+    </div>
+    <div class="taskbar-right">
+      <div class="taskbar-clock">
+        <div id="tbTime"></div>
+        <div id="tbDate"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const win        = document.getElementById('win');
+    const titleDrag  = document.getElementById('titleDrag');
+    const taskbarApp = document.getElementById('taskbarApp');
+    const maxBtn     = document.getElementById('maxBtn');
+    const themeToggle = document.getElementById('themeToggle');
+
+    let isDragging = false, dragX, dragY, winX, winY;
+    let maximized = false, minimized = false;
+    let savedLeft, savedTop;
+
+    function syncThemeToggle() {
+      const dark = document.body.classList.contains('dark-mode');
+      themeToggle.innerHTML = dark ? '&#x2600;' : '&#x263E;';
+      themeToggle.title = dark ? 'Switch to light mode' : 'Switch to dark mode';
+      themeToggle.setAttribute('aria-label', themeToggle.title);
+    }
+
+    function toggleTheme() {
+      const dark = document.body.classList.toggle('dark-mode');
+      localStorage.setItem('todoTheme', dark ? 'dark' : 'light');
+      syncThemeToggle();
+    }
+
+    syncThemeToggle();
+
+    /* ── Resolve initial CSS-transform position to explicit px ── */
+    function fixPosition() {
+      const r = win.getBoundingClientRect();
+      win.style.left      = r.left + 'px';
+      win.style.top       = r.top  + 'px';
+      win.style.transform = 'none';
+    }
+
+    /* ── Drag ── */
+    titleDrag.addEventListener('mousedown', e => {
+      if (maximized) return;
+      fixPosition();
+      isDragging = true;
+      dragX = e.clientX; dragY = e.clientY;
+      winX  = parseFloat(win.style.left);
+      winY  = parseFloat(win.style.top);
+      document.body.style.userSelect = 'none';
+      e.preventDefault();
+    });
+    document.addEventListener('mousemove', e => {
+      if (!isDragging) return;
+      win.style.left = (winX + e.clientX - dragX) + 'px';
+      win.style.top  = (winY + e.clientY - dragY) + 'px';
+    });
+    document.addEventListener('mouseup', () => {
+      isDragging = false;
+      document.body.style.userSelect = '';
+    });
+
+    /* ── Maximize / Restore ── */
+    titleDrag.addEventListener('dblclick', toggleMaximize);
+    function toggleMaximize() {
+      if (!maximized) {
+        fixPosition();
+        savedLeft = win.style.left;
+        savedTop  = win.style.top;
+        win.classList.add('maximized');
+        maxBtn.innerHTML = '&#x2750;'; /* restore icon */
+        maximized = true;
+      } else {
+        win.classList.remove('maximized');
+        win.style.left = savedLeft;
+        win.style.top  = savedTop;
+        maxBtn.innerHTML = '&#x25A1;';
+        maximized = false;
+      }
+    }
+
+    /* ── Minimize / Show ── */
+    function minimizeWin() {
+      win.classList.add('hidden');
+      taskbarApp.classList.add('minimized');
+      minimized = true;
+    }
+    function closeWin() { minimizeWin(); }
+    function toggleWin() {
+      if (minimized) {
+        win.classList.remove('hidden');
+        taskbarApp.classList.remove('minimized');
+        minimized = false;
+      } else {
+        minimizeWin();
+      }
+    }
+
+    /* ── Taskbar Clock ── */
+    function tick() {
+      const now = new Date();
+      document.getElementById('tbTime').textContent =
+        now.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true });
+      document.getElementById('tbDate').textContent =
+        now.toLocaleDateString('en-US', { month: 'numeric', day: 'numeric', year: 'numeric' });
+    }
+    tick();
+    setInterval(tick, 1000);
+  </script>
+</body>
+</html>
